@@ -65,7 +65,7 @@
 
 1. **Clone the repository:**
    ```bash
-   git clone <your-repo-url>
+   git clone https://github.com/tanojrahul/Readme_Generator_Agent.git
    cd Readme_Generator_Agent
    ```
 
@@ -108,7 +108,7 @@ This will automatically start both the FastAPI server and Streamlit UI.
 
 **Terminal 1 - Start FastAPI Server:**
 ```bash
-python main.py
+python run_production.py
 ```
 
 **Terminal 2 - Start Streamlit UI:**

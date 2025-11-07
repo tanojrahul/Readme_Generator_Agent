@@ -264,6 +264,42 @@ class ReadmeGeneratorAgent:
         diagrams = []
         
         endpoints = analysis.get('code_analysis', {}).get('endpoints', [])
+        models = analysis.get('code_analysis', {}).get('models', [])
+        classes = analysis.get('code_analysis', {}).get('classes', [])
+        
+        # Generate flowchart for main process flow
+        if ReadmeSection.USAGE_EXAMPLES in sections or ReadmeSection.API_DOCUMENTATION in sections:
+            # Create a generic workflow based on project type
+            project_type = analysis.get('repository_info', {}).get('project_type', 'Application')
+            
+            if 'API' in project_type.upper() and endpoints:
+                # API workflow
+                flow_steps = [
+                    "Client sends HTTP request",
+                    "API validates request",
+                    "Process business logic",
+                    "Query/Update database",
+                    "Return response to client"
+                ]
+            else:
+                # Generic application workflow
+                flow_steps = [
+                    "Initialize application",
+                    "Load configuration",
+                    "Process input data",
+                    "Execute main logic",
+                    "Generate output"
+                ]
+            
+            flowchart = self.mermaid_service.generate_flowchart(
+                flow_steps,
+                title="Application Workflow"
+            )
+            diagrams.append({
+                'type': 'flowchart',
+                'title': 'Application Workflow',
+                'code': flowchart
+            })
         
         # Generate sequence diagram for API endpoints
         if ReadmeSection.API_DOCUMENTATION in sections and endpoints:
@@ -290,6 +326,27 @@ class ReadmeGeneratorAgent:
                 'code': arch_diagram
             })
         
+        # Generate ER diagram for data models
+        if ReadmeSection.API_DOCUMENTATION in sections and models:
+            er_diagram = self.mermaid_service.generate_er_diagram(
+                models,
+                title="Data Models"
+            )
+            diagrams.append({
+                'type': 'er',
+                'title': 'Data Models',
+                'code': er_diagram
+            })
+        
+        # Generate class diagram for object-oriented code
+        if classes and len(classes) >= 2:  # Only if there are multiple classes
+            class_diagram = self.mermaid_service.generate_class_diagram(classes)
+            diagrams.append({
+                'type': 'class',
+                'title': 'Class Structure',
+                'code': class_diagram
+            })
+        
         return diagrams
     
     def _combine_content_and_diagrams(
@@ -311,19 +368,63 @@ class ReadmeGeneratorAgent:
             )
             
             # Try to insert diagram in appropriate section
-            if diagram['type'] == 'sequence' and '## API' in combined:
+            if diagram['type'] == 'flowchart':
+                # Insert flowchart after Usage or Usage Examples section
+                if '## Usage Examples' in combined or '## 📝 Usage Examples' in combined:
+                    for usage_header in ['## 📝 Usage Examples', '## Usage Examples', '## Usage']:
+                        if usage_header in combined:
+                            combined = combined.replace(
+                                usage_header,
+                                f"{usage_header}\n\n{diagram_md}",
+                                1
+                            )
+                            break
+                else:
+                    # Append at the end if no usage section found
+                    combined += f"\n\n{diagram_md}"
+            elif diagram['type'] == 'sequence' and ('## API' in combined or '## 📚 API' in combined):
                 # Insert after API section header
-                combined = combined.replace(
-                    '## API',
-                    f"## API\n\n{diagram_md}",
-                    1
-                )
-            elif diagram['type'] == 'architecture' and '## Architecture' in combined:
-                combined = combined.replace(
-                    '## Architecture',
-                    f"## Architecture\n\n{diagram_md}",
-                    1
-                )
+                for api_header in ['## 📚 API Documentation', '## API Documentation', '## API']:
+                    if api_header in combined:
+                        combined = combined.replace(
+                            api_header,
+                            f"{api_header}\n\n{diagram_md}",
+                            1
+                        )
+                        break
+            elif diagram['type'] == 'architecture' and ('## Architecture' in combined or '## 🏗️ Architecture' in combined):
+                for arch_header in ['## 🏗️ Architecture', '## Architecture']:
+                    if arch_header in combined:
+                        combined = combined.replace(
+                            arch_header,
+                            f"{arch_header}\n\n{diagram_md}",
+                            1
+                        )
+                        break
+            elif diagram['type'] == 'er' and ('## API' in combined or '## 📚 API' in combined):
+                # Insert ER diagram in API section
+                for api_header in ['## 📚 API Documentation', '## API Documentation', '## API']:
+                    if api_header in combined:
+                        combined = combined.replace(
+                            api_header,
+                            f"{api_header}\n\n{diagram_md}",
+                            1
+                        )
+                        break
+            elif diagram['type'] == 'class' and ('## Architecture' in combined or '## Code Structure' in combined):
+                # Insert class diagram in Architecture section
+                if '## Architecture' in combined:
+                    combined = combined.replace(
+                        '## Architecture',
+                        f"## Architecture\n\n{diagram_md}",
+                        1
+                    )
+                else:
+                    combined = combined.replace(
+                        '## Code Structure',
+                        f"## Code Structure\n\n{diagram_md}",
+                        1
+                    )
             else:
                 # Append at the end
                 combined += f"\n\n{diagram_md}"
